@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AuthSentry — Intelligent Account Takeover Detection & Response Platform
 
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
@@ -501,3 +502,6 @@ The codebase has been architected specifically to support the upcoming Phase 2 f
    - Forceful session revocation.
 4. **Machine Learning Anomaly Baseline**: Unsupervised clustering (e.g. Isolation Forest) to establish normal baseline login hours, locations, and user-agent profiles.
 5. **Geolocation & ASN Enrichment**: MaxMind GeoIP2 integration for impossible travel detection (e.g., login from New York followed 10 minutes later by London).
+=======
+# Brute-Force-Detection
+>>>>>>> 1a24b222fe24ca744257c470642ec2dda15181c3
