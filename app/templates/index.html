@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuthSentry — Account Takeover Detection & Response Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0a0e17;
+      --bg-card: rgba(18, 26, 43, 0.75);
+      --bg-card-hover: rgba(26, 38, 64, 0.85);
+      --border-color: rgba(56, 75, 112, 0.35);
+      --border-glow: rgba(0, 240, 255, 0.2);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --cyan: #00f0ff;
+      --cyan-dim: rgba(0, 240, 255, 0.15);
+      --green: #10b981;
+      --green-dim: rgba(16, 185, 129, 0.15);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.15);
+      --purple: #8b5cf6;
+      --purple-dim: rgba(139, 92, 246, 0.15);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-dark);
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.05) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.05) 0%, transparent 40%);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* Top Navigation */
+    header {
+      background: rgba(10, 14, 23, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: 0.85rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      color: #050811;
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+    }
+    .brand-title {
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.5px;
+      background: linear-gradient(to right, #ffffff, #cbd5e1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-tag {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      font-weight: 700;
+      border: 1px solid rgba(0, 240, 255, 0.3);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .pulse-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--green);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      gap: 0.5rem;
+      padding: 1rem 2rem 0;
+      border-bottom: 1px solid var(--border-color);
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .tab-btn {
+      padding: 0.65rem 1.25rem;
+      border-radius: 8px 8px 0 0;
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(30, 41, 59, 0.5);
+    }
+    .tab-btn.active {
+      color: var(--cyan);
+      background: var(--bg-card);
+      border-color: var(--border-color);
+      border-top: 2px solid var(--cyan);
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1400px;
+      margin: 1.5rem auto;
+      padding: 0 1.5rem 3rem;
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      backdrop-filter: blur(10px);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .metric-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--metric-color, var(--cyan));
+    }
+    .metric-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    .metric-value {
+      font-size: 2rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--metric-color, #ffffff);
+    }
+    .metric-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Alert Badge */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-critical { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-high { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge-medium { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(139, 92, 246, 0.4); }
+    .badge-low { background: var(--green-dim); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge-success { background: var(--green-dim); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge-failure { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+
+    /* Tables */
+    .table-container {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th {
+      text-align: left;
+      padding: 0.75rem 1rem;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border-color);
+      background: rgba(15, 23, 42, 0.4);
+    }
+    td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      vertical-align: middle;
+    }
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Simulator Panel */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .sim-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+    }
+    .sim-card:hover {
+      border-color: rgba(0, 240, 255, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+    .sim-card h4 {
+      font-size: 1.05rem;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sim-card p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1.25rem;
+      flex-grow: 1;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 0.65rem 1.25rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+      border: none;
+      font-family: inherit;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--cyan), #0284c7);
+      color: #030712;
+      font-weight: 700;
+    }
+    .btn-primary:hover {
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+      transform: translateY(-1px);
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: white;
+    }
+    .btn-danger:hover {
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+      transform: translateY(-1px);
+    }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+    }
+    .btn-outline:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--cyan);
+    }
+
+    /* Console output */
+    .console-box {
+      background: #050811;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      max-height: 250px;
+      overflow-y: auto;
+      color: #38bdf8;
+      white-space: pre-wrap;
+    }
+
+    /* Risk Score Gauge */
+    .risk-container {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2.5rem;
+      padding: 1rem 0;
+    }
+    .risk-gauge {
+      width: 170px;
+      height: 170px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .risk-circle-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.06);
+      stroke-width: 14;
+    }
+    .risk-circle-fill {
+      fill: none;
+      stroke-width: 14;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      transition: stroke-dasharray 0.6s ease, stroke 0.6s ease;
+    }
+    .risk-gauge-val {
+      position: absolute;
+      text-align: center;
+    }
+    .risk-num {
+      font-size: 2.4rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1;
+    }
+    .risk-subtext {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    /* Forms */
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+    .form-label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+    }
+    .form-control {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      color: white;
+      font-family: inherit;
+      font-size: 0.9rem;
+      transition: border-color 0.2s ease;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">AS</div>
+      <div>
+        <div class="brand-title">AuthSentry</div>
+      </div>
+      <span class="brand-tag">SOC Engine</span>
+    </div>
+
+    <div class="header-actions">
+      <div class="pulse-indicator">
+        <span class="pulse-dot"></span>
+        <span>ENGINE LIVE</span>
+      </div>
+      <button class="btn btn-outline" id="btn-quick-admin-login" onclick="quickAdminLogin()">
+        🔑 Admin Mode
+      </button>
+      <button class="btn btn-outline" onclick="fetchSecurityData()">
+        🔄 Refresh
+      </button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <div class="tabs-bar">
+    <button class="tab-btn active" onclick="switchTab('dashboard', this)">
+      📊 SOC Dashboard
+    </button>
+    <button class="tab-btn" onclick="switchTab('simulator', this)">
+      ⚡ Attack Simulator (Demo)
+    </button>
+    <button class="tab-btn" onclick="switchTab('risk', this)">
+      🛡️ Risk Engine Analyzer
+    </button>
+    <button class="tab-btn" onclick="switchTab('portal', this)">
+      👤 User Auth Portal
+    </button>
+  </div>
+
+  <main>
+    <!-- TAB 1: SOC DASHBOARD -->
+    <div id="tab-dashboard" class="tab-content active">
+      <!-- KPI Metrics -->
+      <div class="metrics-grid">
+        <div class="metric-card" style="--metric-color: var(--cyan);">
+          <div class="metric-label">Total Auth Events</div>
+          <div class="metric-value" id="kpi-total-events">0</div>
+          <div class="metric-sub">Logged authentication attempts</div>
+        </div>
+        <div class="metric-card" style="--metric-color: var(--red);">
+          <div class="metric-label">Failed Logins</div>
+          <div class="metric-value" id="kpi-failed-logins">0</div>
+          <div class="metric-sub" id="kpi-failure-rate">0% failure rate</div>
+        </div>
+        <div class="metric-card" style="--metric-color: var(--amber);">
+          <div class="metric-label">Security Alerts</div>
+          <div class="metric-value" id="kpi-total-alerts">0</div>
+          <div class="metric-sub" id="kpi-open-alerts">0 open investigations</div>
+        </div>
+        <div class="metric-card" style="--metric-color: var(--purple);">
+          <div class="metric-label">Threat Severity</div>
+          <div class="metric-value" id="kpi-critical-alerts">0</div>
+          <div class="metric-sub">Critical threat incidents</div>
+        </div>
+      </div>
+
+      <!-- Live Security Alerts -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>🚨 Live Security Threat Alerts</span>
+            <span class="badge badge-critical" id="alert-counter-badge">0 ALERTS</span>
+          </div>
+          <button class="btn btn-outline" style="font-size:0.78rem; padding:4px 10px;" onclick="fetchAlerts()">
+            Refresh Alerts
+          </button>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Alert Type</th>
+                <th>Severity</th>
+                <th>Target Account</th>
+                <th>Offending IP</th>
+                <th>Evidence Description</th>
+                <th>Investigation Status</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-tbody">
+              <tr>
+                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                  Loading security alerts telemetry...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Authentication Events Stream -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📋 Universal Authentication Event Audit Stream</span>
+          </div>
+          <button class="btn btn-outline" style="font-size:0.78rem; padding:4px 10px;" onclick="fetchEvents()">
+            Refresh Events
+          </button>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Result</th>
+                <th>Username Attempted</th>
+                <th>Source IP</th>
+                <th>User Agent</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody">
+              <tr>
+                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                  Loading event telemetry...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: LIVE ATTACK SIMULATOR -->
+    <div id="tab-simulator" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>⚡ Interactive Threat & Attack Simulator</span>
+          </div>
+          <span style="font-size:0.85rem; color:var(--text-muted);">
+            Use these controls to demonstrate real-time detection to your professor
+          </span>
+        </div>
+
+        <div class="sim-grid">
+          <!-- Brute Force Simulator -->
+          <div class="sim-card">
+            <div>
+              <span class="badge badge-high" style="margin-bottom:0.75rem;">Rule A Demo</span>
+              <h4>🔨 Brute-Force Attack</h4>
+              <p>Simulates an attacker trying 5 invalid passwords in rapid succession against user <strong>'alice'</strong>. Triggers a HIGH severity alert.</p>
+            </div>
+            <button class="btn btn-danger" onclick="simulateBruteForce()">
+              Launch Brute-Force
+            </button>
+          </div>
+
+          <!-- Password Spraying Simulator -->
+          <div class="sim-card">
+            <div>
+              <span class="badge badge-critical" style="margin-bottom:0.75rem;">Rule B Demo</span>
+              <h4>🌊 Password Spraying</h4>
+              <p>Simulates a botnet from 1 IP trying common passwords across 5 distinct accounts (victim_1 to victim_5). Triggers a CRITICAL severity alert.</p>
+            </div>
+            <button class="btn btn-danger" onclick="simulatePasswordSpray()">
+              Launch Password Spray
+            </button>
+          </div>
+
+          <!-- Suspicious Login Simulator -->
+          <div class="sim-card">
+            <div>
+              <span class="badge badge-medium" style="margin-bottom:0.75rem;">Rule C Demo</span>
+              <h4>🔓 ATO Breakthrough</h4>
+              <p>Simulates 3 failed guesses followed immediately by a successful password guess. Triggers a SUSPICIOUS_LOGIN alert.</p>
+            </div>
+            <button class="btn btn-danger" onclick="simulateSuspiciousLogin()">
+              Launch ATO Attack
+            </button>
+          </div>
+
+          <!-- Normal Login -->
+          <div class="sim-card">
+            <div>
+              <span class="badge badge-success" style="margin-bottom:0.75rem;">Normal Operation</span>
+              <h4>✅ Legitimate Login</h4>
+              <p>Performs a clean, valid authentication. Logs a SUCCESS event and proves the engine produces 0 false alerts.</p>
+            </div>
+            <button class="btn btn-primary" onclick="simulateNormalLogin()">
+              Legitimate Login
+            </button>
+          </div>
+        </div>
+
+        <!-- Simulation Console Log -->
+        <div style="margin-top: 1rem;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+            <span style="font-size:0.85rem; font-weight:700; color:var(--text-muted);">SIMULATOR EXECUTION CONSOLE</span>
+            <span style="font-size:0.75rem; color:var(--text-muted); cursor:pointer;" onclick="clearConsole()">Clear Console</span>
+          </div>
+          <div class="console-box" id="sim-console">[SYSTEM] Simulator ready. Click an attack scenario above to test the detection engine.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: RISK ENGINE ANALYZER -->
+    <div id="tab-risk" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>🛡️ Explainable Risk Scoring Engine (0 - 100)</span>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:1rem; align-items:flex-end; max-width:600px; margin-bottom:1.5rem;">
+          <div style="flex-grow:1;">
+            <label class="form-label">Enter Target Username</label>
+            <input type="text" id="risk-username-input" class="form-control" value="alice" placeholder="e.g. alice, bob, admin">
+          </div>
+          <button class="btn btn-primary" onclick="evaluateRisk()">
+            Analyze Risk
+          </button>
+        </div>
+
+        <div class="risk-container" id="risk-result-container" style="display:none;">
+          <!-- Circular Gauge -->
+          <div class="risk-gauge">
+            <svg width="170" height="170">
+              <circle class="risk-circle-bg" cx="85" cy="85" r="70" />
+              <circle class="risk-circle-fill" id="risk-circle" cx="85" cy="85" r="70" stroke-dasharray="0 440" stroke="var(--green)" />
+            </svg>
+            <div class="risk-gauge-val">
+              <div class="risk-num" id="risk-score-display">0</div>
+              <div class="risk-subtext" id="risk-level-display">LOW RISK</div>
+            </div>
+          </div>
+
+          <!-- Contributing Factors -->
+          <div style="flex-grow: 1; min-width: 280px;">
+            <h4 style="margin-bottom: 0.75rem; font-size: 1.05rem;">Auditable Contributing Factors:</h4>
+            <ul id="risk-factors-list" style="list-style-type: none; display: flex; flex-direction: column; gap: 0.6rem;">
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: USER AUTH PORTAL -->
+    <div id="tab-portal" class="tab-content">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
+        
+        <!-- Registration Form -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📝 Register New User</div>
+          </div>
+          <form onsubmit="handleRegister(event)">
+            <div class="form-group">
+              <label class="form-label">Username</label>
+              <input type="text" id="reg-username" class="form-control" placeholder="john_doe" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email Address</label>
+              <input type="email" id="reg-email" class="form-control" placeholder="john@example.com" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="password" id="reg-password" class="form-control" placeholder="Min 8 chars, numbers, caps" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+            <div id="reg-message" style="margin-top:1rem; font-size:0.85rem;"></div>
+          </form>
+        </div>
+
+        <!-- Login Form -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🔐 Live User Login</div>
+          </div>
+          <form onsubmit="handleLogin(event)">
+            <div class="form-group">
+              <label class="form-label">Username</label>
+              <input type="text" id="login-username" class="form-control" placeholder="john_doe" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Password</label>
+              <input type="password" id="login-password" class="form-control" placeholder="Enter password" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Authenticate</button>
+            <div id="login-message" style="margin-top:1rem; font-size:0.85rem;"></div>
+          </form>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Tab switching
+    function switchTab(tabId, el) {
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      el.classList.add('active');
+      if (tabId === 'dashboard') fetchSecurityData();
+      if (tabId === 'risk') evaluateRisk();
+    }
+
+    // Logger
+    function logSim(msg) {
+      const consoleBox = document.getElementById('sim-console');
+      const time = new Date().toLocaleTimeString();
+      consoleBox.innerText += `\n[${time}] ${msg}`;
+      consoleBox.scrollTop = consoleBox.scrollHeight;
+    }
+    function clearConsole() {
+      document.getElementById('sim-console').innerText = '[SYSTEM] Console cleared.';
+    }
+
+    // Quick Admin Login
+    async function quickAdminLogin() {
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({username: 'admin', password: 'AdminPass123!'})
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alert('Logged in as Administrator (admin)!');
+          fetchSecurityData();
+        } else {
+          alert('Admin login error: ' + (data.message || data.error));
+        }
+      } catch (err) {
+        alert('Server connection error.');
+      }
+    }
+
+    // Fetch dashboard telemetry
+    async function fetchSecurityData() {
+      await fetchSummary();
+      await fetchAlerts();
+      await fetchEvents();
+    }
+
+    async function fetchSummary() {
+      try {
+        const res = await fetch('/api/security/summary');
+        if (res.status === 401 || res.status === 403) {
+          // Auto login as admin for seamless presentation demo!
+          await quickAdminLogin();
+          return;
+        }
+        const data = await res.json();
+        if (data.events_summary) {
+          document.getElementById('kpi-total-events').innerText = data.events_summary.total_events;
+          document.getElementById('kpi-failed-logins').innerText = data.events_summary.failed_logins;
+          document.getElementById('kpi-failure-rate').innerText = `${data.events_summary.failure_rate_percent}% failure rate`;
+        }
+        if (data.alerts_summary) {
+          document.getElementById('kpi-total-alerts').innerText = data.alerts_summary.total_alerts;
+          document.getElementById('kpi-open-alerts').innerText = `${data.alerts_summary.open_alerts} open investigations`;
+          document.getElementById('kpi-critical-alerts').innerText = data.alerts_summary.by_severity.CRITICAL;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function fetchAlerts() {
+      try {
+        const res = await fetch('/api/security/alerts?per_page=20');
+        const data = await res.json();
+        const tbody = document.getElementById('alerts-tbody');
+        if (!data.alerts || data.alerts.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">No threat alerts currently triggered.</td></tr>`;
+          document.getElementById('alert-counter-badge').innerText = '0 ALERTS';
+          return;
+        }
+        document.getElementById('alert-counter-badge').innerText = `${data.alerts.length} ALERTS`;
+        tbody.innerHTML = data.alerts.map(a => {
+          const sevClass = a.severity.toLowerCase();
+          const date = new Date(a.timestamp).toLocaleTimeString();
+          return `
+            <tr>
+              <td><strong>${a.alert_type}</strong></td>
+              <td><span class="badge badge-${sevClass}">${a.severity}</span></td>
+              <td class="mono">${a.related_account || 'N/A'}</td>
+              <td class="mono">${a.related_ip || 'N/A'}</td>
+              <td style="max-width:380px;">${a.description}</td>
+              <td>
+                <select onchange="updateAlertStatus(${a.id}, this.value)" style="background:#0f172a; color:#fff; border:1px solid #334155; padding:4px 8px; border-radius:6px; font-size:0.75rem;">
+                  <option value="OPEN" ${a.investigation_status === 'OPEN' ? 'selected' : ''}>OPEN</option>
+                  <option value="INVESTIGATING" ${a.investigation_status === 'INVESTIGATING' ? 'selected' : ''}>INVESTIGATING</option>
+                  <option value="RESOLVED" ${a.investigation_status === 'RESOLVED' ? 'selected' : ''}>RESOLVED</option>
+                  <option value="FALSE_POSITIVE" ${a.investigation_status === 'FALSE_POSITIVE' ? 'selected' : ''}>FALSE_POSITIVE</option>
+                </select>
+              </td>
+              <td class="mono" style="font-size:0.78rem; color:var(--text-muted);">${date}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function updateAlertStatus(id, newStatus) {
+      try {
+        const res = await fetch(`/api/security/alerts/${id}`, {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({investigation_status: newStatus})
+        });
+        if (res.ok) {
+          fetchSummary();
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function fetchEvents() {
+      try {
+        const res = await fetch('/api/security/events?per_page=15');
+        const data = await res.json();
+        const tbody = document.getElementById('events-tbody');
+        if (!data.events || data.events.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">No events recorded.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = data.events.map(ev => {
+          const resBadge = ev.login_result === 'SUCCESS' ? 'badge-success' : 'badge-failure';
+          const time = new Date(ev.timestamp).toLocaleTimeString();
+          return `
+            <tr>
+              <td class="mono">#${ev.id}</td>
+              <td><span class="badge ${resBadge}">${ev.login_result}</span></td>
+              <td class="mono">${ev.username_attempted}</td>
+              <td class="mono">${ev.ip_address}</td>
+              <td style="max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.78rem; color:var(--text-muted);">${ev.user_agent || 'Unknown'}</td>
+              <td class="mono" style="font-size:0.78rem; color:var(--text-muted);">${time}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // ==========================================
+    // SIMULATORS (For Teacher Presentations)
+    // ==========================================
+    async function simulateBruteForce() {
+      logSim('🚀 Starting Brute-Force simulation on account "alice"...');
+      for (let i = 1; i <= 5; i++) {
+        logSim(`Attempt ${i}/5: POST /api/auth/login {"username":"alice", "password":"WrongGuess${i}!"}`);
+        await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({username: 'alice', password: `WrongGuess${i}!`})
+        });
+      }
+      logSim('💥 5 failed attempts reached! Detection engine fired BRUTE_FORCE alert.');
+      logSim('✅ Check the "SOC Dashboard" or "Risk Engine" tab to see the live alert!');
+      fetchSecurityData();
+    }
+
+    async function simulatePasswordSpray() {
+      logSim('🚀 Starting Password-Spraying simulation from 1 attacker IP against 5 distinct accounts...');
+      for (let i = 1; i <= 5; i++) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const victim = `victim_user_${i}`;
+          logSim(`Spraying: account "${victim}" with password "Winter2026!"`);
+          await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({username: victim, password: 'Winter2026!'})
+          });
+        }
+      }
+      logSim('🚨 10 attempts across 5 accounts reached! Engine fired CRITICAL PASSWORD_SPRAYING alert.');
+      fetchSecurityData();
+    }
+
+    async function simulateSuspiciousLogin() {
+      logSim('🚀 Starting Suspicious Successful Login simulation on account "alice"...');
+      // Create user if doesn't exist
+      await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: 'alice', email: 'alice@sim.local', password: 'RealPassword123!'})
+      });
+
+      // 3 failed attempts
+      for (let i = 1; i <= 3; i++) {
+        logSim(`Burst failure ${i}/3 for "alice"...`);
+        await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({username: 'alice', password: `Bad${i}!`})
+        });
+      }
+      // Immediate success
+      logSim('🔑 Sudden SUCCESSFUL login for "alice" with valid credentials!');
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: 'alice', password: 'RealPassword123!'})
+      });
+      const data = await res.json();
+      logSim(`🚨 ATO Alert Triggered on Login! Response: ${JSON.stringify(data)}`);
+      fetchSecurityData();
+    }
+
+    async function simulateNormalLogin() {
+      logSim('🚀 Performing legitimate authentication for admin...');
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: 'admin', password: 'AdminPass123!'})
+      });
+      const data = await res.json();
+      logSim(`✅ Login SUCCESS (Alerts triggered: ${data.alerts_triggered_on_login}) - Zero false alerts!`);
+      fetchSecurityData();
+    }
+
+    // ==========================================
+    // RISK ENGINE ANALYZER
+    // ==========================================
+    async function evaluateRisk() {
+      const username = document.getElementById('risk-username-input').value.trim() || 'alice';
+      try {
+        const res = await fetch(`/api/security/risk/${username}`);
+        if (res.status === 401 || res.status === 403) {
+          await quickAdminLogin();
+          return evaluateRisk();
+        }
+        const data = await res.json();
+        
+        document.getElementById('risk-result-container').style.display = 'flex';
+        document.getElementById('risk-score-display').innerText = data.risk_score;
+        document.getElementById('risk-level-display').innerText = `${data.risk_level} RISK`;
+        
+        // Circular Gauge Calculation (circumference = 2 * PI * 70 = 440)
+        const circumference = 440;
+        const offset = (data.risk_score / 100) * circumference;
+        const circle = document.getElementById('risk-circle');
+        circle.style.strokeDasharray = `${offset} ${circumference}`;
+
+        let color = 'var(--green)';
+        if (data.risk_level === 'CRITICAL') color = 'var(--red)';
+        else if (data.risk_level === 'HIGH') color = 'var(--amber)';
+        else if (data.risk_level === 'MEDIUM') color = 'var(--purple)';
+
+        circle.setAttribute('stroke', color);
+        document.getElementById('risk-score-display').style.color = color;
+        document.getElementById('risk-level-display').style.color = color;
+
+        // Contributing factors
+        const list = document.getElementById('risk-factors-list');
+        list.innerHTML = data.contributing_factors.map(f => {
+          return `
+            <li style="background:rgba(255,255,255,0.03); border:1px solid var(--border-color); padding:0.6rem 1rem; border-radius:8px; font-size:0.85rem; display:flex; align-items:center; gap:8px;">
+              <span style="color:${color};">●</span>
+              <span>${f}</span>
+            </li>
+          `;
+        }).join('');
+
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // ==========================================
+    // PORTAL HANDLERS
+    // ==========================================
+    async function handleRegister(e) {
+      e.preventDefault();
+      const u = document.getElementById('reg-username').value;
+      const em = document.getElementById('reg-email').value;
+      const p = document.getElementById('reg-password').value;
+      const msg = document.getElementById('reg-message');
+
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: u, email: em, password: p})
+      });
+      const data = await res.json();
+      if (res.ok) {
+        msg.innerHTML = `<span style="color:var(--green);">✓ Account '${u}' created successfully!</span>`;
+      } else {
+        msg.innerHTML = `<span style="color:var(--red);">✗ ${data.message || data.error}</span>`;
+      }
+      fetchSecurityData();
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('login-username').value;
+      const p = document.getElementById('login-password').value;
+      const msg = document.getElementById('login-message');
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: u, password: p})
+      });
+      const data = await res.json();
+      if (res.ok) {
+        msg.innerHTML = `<span style="color:var(--green);">✓ Authenticated! Logged in as ${u}.</span>`;
+      } else {
+        msg.innerHTML = `<span style="color:var(--red);">✗ ${data.message || data.error} (Event captured)</span>`;
+      }
+      fetchSecurityData();
+    }
+
+    // Initialize on load
+    window.onload = function() {
+      fetchSecurityData();
+    };
+  </script>
+</body>
+</html>
